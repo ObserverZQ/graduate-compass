@@ -10,7 +10,7 @@ from enum import StrEnum
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from apps.api.schemas.match import (
     ContractModel,
@@ -63,6 +63,28 @@ class ProgramSummary(ContractModel):
     )
     # Public destination retained through ranking for the final result card.
     official_website: str | None = Field(default=None, max_length=2_000)
+
+
+class SearchPlan(ContractModel):
+    """The planner's one decision: search with a focused query, or ask first."""
+
+    action: Literal["search", "ask_applicant"]
+    # Retrieval text written like a program description; empty when asking.
+    search_query: str = Field(default="", max_length=500)
+    # One applicant-facing sentence shown in the progress stream.
+    rationale: str = Field(min_length=1, max_length=300)
+    # The specific missing information to request when action is ask_applicant.
+    question: str | None = Field(default=None, max_length=300)
+
+    @model_validator(mode="after")
+    def require_action_fields(self) -> "SearchPlan":
+        """A search needs a query; a stop needs a question for the applicant."""
+
+        if self.action == "search" and not self.search_query.strip():
+            raise ValueError("search plans need a search_query")
+        if self.action == "ask_applicant" and not (self.question or "").strip():
+            raise ValueError("ask_applicant plans need a question")
+        return self
 
 
 class SearchProgramsInput(ContractModel):

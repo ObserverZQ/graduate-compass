@@ -1,6 +1,7 @@
 """The matching workflow reads like the applicant's journey through the tools.
 
-It loads a reviewed profile, finds programs, compares requirements and
+It loads a reviewed profile, lets the planner decide what to search for (or
+stop and ask the applicant), finds programs, compares requirements and
 preferences, then hands explicit results to recommendations.py for ranking.
 The router and SSE adapter do not know the matching rules.
 """
@@ -26,6 +27,7 @@ from apps.api.services.profile.profile_save_load import (
 )
 from apps.api.services.matching.event_writer import EventWriter, report_progress
 from apps.api.services.matching.get_program_data import get_program_details
+from apps.api.services.matching.planner import plan_search
 from apps.api.services.matching.preferences import (
     calculate_preference_fit, preference_criteria_from_profile,
 )
@@ -80,9 +82,29 @@ async def iter_match_events(session_id: UUID) -> AsyncIterator[MatchEvent]:
         yield writer.finished(MatchStage.PROFILE, "Finished preparing your reviewed profile.", started)
 
         started = time.perf_counter()
+        yield writer.started(MatchStage.PLANNING, "Deciding what to search for from your profile.")
+        plan = await plan_search(profile)
+        if plan is None:
+            query = _search_query(profile)
+            yield WarningEvent(
+                run_id=writer.run_id, sequence=writer.next(),
+                stage=MatchStage.PLANNING, code=WarningCode.PLANNER_UNAVAILABLE,
+                message="AI search planning is unavailable, so we search with your profile text directly.",
+            )
+            focus = "Searching with your profile text."
+        elif plan.action == "ask_applicant":
+            # Escalation: guessing a field of study would produce confident but
+            # arbitrary matches, so the applicant decides instead.
+            yield writer.error(MatchErrorCode.PROFILE_NEEDS_DIRECTION, plan.question or plan.rationale, False)
+            return
+        else:
+            query, focus = plan.search_query, plan.rationale
+        yield writer.finished(MatchStage.PLANNING, focus, started)
+
+        started = time.perf_counter()
         yield writer.started(MatchStage.DISCOVERY, "Finding programs related to your requested degree and profile.")
         search = await search_programs(SearchProgramsInput(
-            query=_search_query(profile),
+            query=query,
             degree_filters=[degree.value for degree in profile.target_degrees],
             location_filters=[],  # Location is a preference, so it cannot remove programs.
             limit=MAX_CANDIDATES,

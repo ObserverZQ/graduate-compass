@@ -43,6 +43,7 @@ class MatchStage(StrEnum):
     """Coarse pipeline stages used to group the more specific SSE events."""
 
     PROFILE = "profile"
+    PLANNING = "planning"
     DISCOVERY = "discovery"
     ELIGIBILITY = "eligibility"
     REQUIREMENTS = "requirements"
@@ -81,6 +82,7 @@ class WarningCode(StrEnum):
     MISSING_PROFILE_DATA = "missing_profile_data"
     MISSING_PROGRAM_DATA = "missing_program_data"
     FEWER_THAN_EIGHT_RESULTS = "fewer_than_eight_results"
+    PLANNER_UNAVAILABLE = "planner_unavailable"
 
 
 class MatchErrorCode(StrEnum):
@@ -88,6 +90,7 @@ class MatchErrorCode(StrEnum):
 
     PROFILE_NOT_FOUND = "profile_not_found"
     PROFILE_NOT_REVIEWED = "profile_not_reviewed"
+    PROFILE_NEEDS_DIRECTION = "profile_needs_direction"
     NO_ELIGIBLE_PROGRAMS = "no_eligible_programs"
     DATABASE_UNAVAILABLE = "database_unavailable"
     MATCHING_FAILED = "matching_failed"

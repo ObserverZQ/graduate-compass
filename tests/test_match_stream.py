@@ -22,6 +22,7 @@ from apps.api.schemas.agent_tools import (
     ProgramDetails,
     ProgramSummary,
     RetrievalEvidence,
+    SearchPlan,
     SearchProgramsOutput,
 )
 from apps.api.schemas.profile import ApplicantProfile
@@ -118,8 +119,67 @@ def parse_events(chunks: list[str]) -> list[tuple[str, dict[str, object]]]:
     return parsed
 
 
+PLAN = SearchPlan(
+    action="search",
+    search_query="Master's in computer science focused on machine learning.",
+    rationale="Focusing on machine learning programs.",
+)
+
+
 class MatchingStreamTests(unittest.IsolatedAsyncioTestCase):
     """Check successful and terminal-error streams without database writes."""
+
+    def setUp(self) -> None:
+        """Stub the model call so stream tests never reach DeepSeek."""
+        self.plan_search = AsyncMock(return_value=PLAN)
+        patcher = patch.object(workflow, "plan_search", self.plan_search)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    async def run_with_search(self) -> tuple[list[tuple[str, dict]], AsyncMock]:
+        """Run the full pipeline with fixture data; return events and the search mock."""
+        search = AsyncMock(return_value=SearchProgramsOutput(
+            candidates=program_summaries(), total_considered=2,
+            excluded_by_hard_constraints=0,
+        ))
+        with (
+            patch.object(workflow, "load_reviewed_profile", AsyncMock(return_value=reviewed_profile())),
+            patch.object(workflow, "search_programs", search),
+            patch.object(workflow, "get_program_details", AsyncMock(
+                return_value=GetProgramDetailsOutput(programs=program_details()),
+            )),
+        ):
+            chunks = [c async for c in stream.deterministic_match_pipeline(SESSION_ID)]
+        return parse_events(chunks), search
+
+    async def test_planner_query_drives_search(self) -> None:
+        """The planner's query, not raw profile text, reaches retrieval."""
+        events, search = await self.run_with_search()
+        self.assertEqual(search.await_args.args[0].query, PLAN.search_query)
+        planning = [p for n, p in events if n == "stage_completed" and p["stage"] == "planning"]
+        self.assertEqual(planning[0]["message"], PLAN.rationale)
+        self.assertEqual(events[-1][0], "complete")
+
+    async def test_planner_can_stop_and_ask_applicant(self) -> None:
+        """Escalation ends the run with the planner's question before any search."""
+        self.plan_search.return_value = SearchPlan(
+            action="ask_applicant", rationale="No field of study is clear yet.",
+            question="Which field do you want to study?",
+        )
+        events, search = await self.run_with_search()
+        self.assertEqual(events[-1][0], "error")
+        self.assertEqual(events[-1][1]["code"], "profile_needs_direction")
+        self.assertEqual(events[-1][1]["message"], "Which field do you want to study?")
+        search.assert_not_awaited()
+
+    async def test_planner_failure_falls_back_with_warning(self) -> None:
+        """Matching still completes on profile text when the model is unavailable."""
+        self.plan_search.return_value = None
+        events, search = await self.run_with_search()
+        codes = [p.get("code") for n, p in events if n == "warning"]
+        self.assertIn("planner_unavailable", codes)
+        self.assertEqual(search.await_args.args[0].query, workflow._search_query(reviewed_profile()))
+        self.assertEqual(events[-1][0], "complete")
 
     async def test_success_stream_is_ordered_and_explainable(self) -> None:
         """Check event ordering, results, and non-excluding location preference."""

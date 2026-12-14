@@ -15,7 +15,7 @@ Graduate Compass will use one agent/orchestrator to coordinate program discovery
 | `calculate_preference_fit` | Compare expressed user preferences with available program data and return a deterministic, evidence-backed preference score without filtering candidates. |
 | `rank_programs` | Combine deterministic requirement, preference, and relevance components, apply stable tie-breaking, and return at most eight ranked programs. |
 
-Filtering, constraint checks, preference calculation, scoring, ranking, and tie-breaking remain deterministic and testable. The numeric result is a **fit score**, not an admission probability. The LLM will be introduced later for bounded planning and grounded explanation; it may summarize tool evidence but must not silently change deterministic scores or ranking.
+Filtering, constraint checks, preference calculation, scoring, ranking, and tie-breaking remain deterministic and testable. The numeric result is a **fit score**, not an admission probability. The LLM owns one bounded planning decision before retrieval: from the reviewed profile's direction-bearing fields (never name, GPA, or test scores) it writes the search query, or stops the run and asks the applicant for a missing field of study. If planning fails, retrieval uses profile text and the stream shows a warning. Retrieval blends pgvector similarity (0.7) with lexical overlap (0.3). Grounded explanation is still planned; the LLM may summarize tool evidence but must not silently change deterministic scores or ranking.
 
 ## Preference matching policy
 
