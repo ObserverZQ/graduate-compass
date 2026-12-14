@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "api",
+      "runtimeExecutable": ".venv/bin/uvicorn",
+      "runtimeArgs": ["apps.api.main:app", "--port", "8000", "--env-file", ".env"],
+      "port": 8000
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["--cwd", "web", "dev"],
+      "port": 3000
+    }
+  ]
+}

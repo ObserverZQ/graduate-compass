@@ -1,6 +1,7 @@
 """Program SQL loads the public catalogue used by matching tools.
 
-retrieval.py asks for brief program rows; the workflow asks for full details
+retrieval.py asks for brief program rows, ordered by pgvector distance when
+it has a query embedding; the workflow asks for full details
 after filtering. This file owns database access, not scoring decisions.
 """
 
@@ -16,16 +17,45 @@ from apps.api.schemas.agent_tools import (
 )
 
 
-async def load_program_summaries() -> list[dict[str, Any]]:
-    """Read a bounded, stable snapshot of public program search fields."""
+_SUMMARY_COLUMNS = """id AS program_id, name, university, country, degree_type,
+       department, description, research_areas, official_website"""
 
-    async with SessionLocal() as session:
-        result = await session.execute(text("""
-            SELECT id AS program_id, name, university, country, degree_type,
-                   department, description, research_areas, official_website
+
+async def load_program_summaries(
+    query_embedding: list[float] | None = None,
+) -> list[dict[str, Any]]:
+    """Read public search fields, nearest first when a query vector is given.
+
+    Each row carries ``semantic_score`` (cosine similarity, or None when no
+    vector was given or the program has no embedding yet).
+    """
+
+    params: dict[str, Any] = {"catalogue_limit": MAX_CANDIDATES}
+    if query_embedding is None:
+        statement = text(f"""
+            SELECT {_SUMMARY_COLUMNS}, NULL AS semantic_score
             FROM programs ORDER BY university ASC, name ASC, id ASC
             LIMIT :catalogue_limit
-        """), {"catalogue_limit": MAX_CANDIDATES})
+        """)
+    else:
+        # pgvector's <=> is cosine distance, so 1 - distance is similarity.
+        # The vector travels as text and is cast in SQL, because asyncpg has
+        # no built-in encoder for the vector type.
+        # ponytail: degree filtering runs in Python after this LIMIT; fine for
+        # a catalogue under MAX_CANDIDATES, move it into WHERE once it grows.
+        statement = text(f"""
+            SELECT {_SUMMARY_COLUMNS},
+                   1 - (embedding <=> CAST(CAST(:query_embedding AS text) AS vector))
+                       AS semantic_score
+            FROM programs
+            ORDER BY embedding <=> CAST(CAST(:query_embedding AS text) AS vector)
+                         ASC NULLS LAST,
+                     id ASC
+            LIMIT :catalogue_limit
+        """)
+        params["query_embedding"] = "[" + ",".join(map(str, query_embedding)) + "]"
+    async with SessionLocal() as session:
+        result = await session.execute(statement, params)
         return [dict(row) for row in result.mappings().all()]
 
 

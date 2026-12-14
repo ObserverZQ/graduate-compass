@@ -20,3 +20,12 @@ if _supabase_key is None:
     raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY environment variable is not set")
 
 supabase: Client = create_client(_supabase_url, _supabase_key)
+
+# Query embeddings must use the same model as apps/scripts/embed_programs.py.
+# An empty key fails per request (caught by retrieval) instead of at import.
+dashscope = AsyncOpenAI(
+    api_key=os.getenv("DASHSCOPE_API_KEY", ""),
+    base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
+    timeout=10,
+    max_retries=1,
+)
