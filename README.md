@@ -100,6 +100,21 @@ SUPABASE_SERVICE_ROLE_KEY=x DEEPSEEK_API_KEY=x DASHSCOPE_API_KEY=x \
 .venv/bin/python -m pytest tests
 ```
 
+## COMS W4995 individual open-source project
+
+Evidence for each phase of the optional individual project in the
+[Agentic Engineering syllabus](https://course.nickgu.me/syllabus-revised.pdf):
+
+| Phase | Criterion | Evidence |
+| --- | --- | --- |
+| Built (1 pt) | Working agent, public repository, README a stranger can follow, a license | This repository; [How it works](#how-it-works) and [Run it locally](#run-it-locally); [MIT license](LICENSE) |
+| Shipped (2 pts) | Runs for someone who is not me | Public deployment at https://graduate-compass.vercel.app (frontend on Vercel, API on FastAPI Cloud) |
+| Launch (1 pt) | Posted where the relevant people are | [Launch post on X](https://x.com/gaoziqingno1/status/2132317160185729027) |
+| Listen (1 pt) | Collect feedback and record what it changed | Not completed |
+
+AI use: commits written with Claude Code carry a `Co-Authored-By:` trailer
+naming the model.
+
 ## License
 
 [MIT](LICENSE)
