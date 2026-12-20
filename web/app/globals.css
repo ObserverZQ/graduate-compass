@@ -1,46 +1,109 @@
 @import 'tailwindcss';
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Every color in the app comes from here; components never use raw hex. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  color-scheme: light;
+  --paper: #faf8f3;
+  --surface: #fffefb;
+  --ink: #1b1e24;
+  --muted: #5c6170;
+  --rule: #d9d4c7;
+  --field: #8a8676;
+  --accent: #1e3a5f;
+  --on-accent: #faf8f3;
+  /* Status colors carry meaning only: met, unknown, gap. */
+  --met: #35603f;
+  --unknown: #7d5512;
+  --gap: #7a2e3a;
 }
 
 .dark {
-  --background: #0a0a0a;
-  --foreground: #ededed;
+  color-scheme: dark;
+  --paper: #14171d;
+  --surface: #1a1e26;
+  --ink: #ece8df;
+  --muted: #a3a8b4;
+  --rule: #2f3542;
+  --field: #6f7686;
+  --accent: #9db7d9;
+  --on-accent: #14171d;
+  --met: #93c4a0;
+  --unknown: #dcb26a;
+  --gap: #e0a0a9;
 }
 
-body {
-  /* background-color: var(--background); */
-  background-image: linear-gradient(to bottom, #7dd3fc, #ffffff);
-  background-attachment: fixed;
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-field: var(--field);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-met: var(--met);
+  --color-unknown: var(--unknown);
+  --color-gap: var(--gap);
+  --font-sans: var(--font-inter);
+  --font-serif: var(--font-newsreader);
+  --font-mono: var(--font-plex-mono);
 }
 
-.dark body {
-  background-image: linear-gradient(to bottom, #082f49, #1e293b);
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
+@layer base {
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-inter), system-ui, sans-serif;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-newsreader), Georgia, serif;
+    font-weight: 500;
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 }
 
-.animate-fade-in {
-  animation: fade-in 0.3s ease-out forwards;
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center rounded-sm bg-accent px-5 py-2.5 text-sm font-medium text-on-accent transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  .link {
+    @apply text-sm text-accent underline decoration-rule underline-offset-4 transition-colors hover:decoration-accent;
+  }
+
+  .eyebrow {
+    @apply font-mono text-xs uppercase tracking-wider text-muted;
+  }
+
+  .field {
+    @apply mt-1 block w-full rounded-sm border border-field bg-surface px-3 py-2 text-sm text-ink;
+  }
+
+  .chip {
+    @apply rounded-sm border border-field px-3 py-1.5 text-sm text-ink transition-colors hover:border-accent aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

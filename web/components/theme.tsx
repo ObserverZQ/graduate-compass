@@ -40,7 +40,7 @@ export default function ThemeToggle() {
     <button
       onClick={toggle}
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 dark:text-zinc-400 transition-colors"
+      className="rounded-sm p-2 text-muted transition-colors hover:text-ink"
     >
       {isDark ? (
         <svg

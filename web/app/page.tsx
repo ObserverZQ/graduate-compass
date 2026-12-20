@@ -1,86 +1,101 @@
 import Link from 'next/link';
+import MatchEntry from '@/components/match-entry';
+import type { ProgramMatchResult } from '@/lib/types';
+
+const STAGES = [
+  {
+    name: 'Read',
+    detail:
+      'Your résumé becomes a structured profile: GPA, test scores, experience and research. You check and correct it before anything is matched.',
+  },
+  {
+    name: 'Plan',
+    detail:
+      'An AI agent decides what to search for from your background and preferences. If your field of study is unclear, it stops and asks.',
+  },
+  {
+    name: 'Rank',
+    detail:
+      'Fixed rules compare you with each program’s published requirements. The AI never sets a score, so every rank can be explained.',
+  },
+];
+
+// Taken from a real run with a made-up applicant profile.
+const EXAMPLE: ProgramMatchResult = {
+  rank: 1,
+  program_id: 'example',
+  name: "Master's Program in Computer Science (MPCS)",
+  university: 'University of Chicago',
+  country: 'US',
+  fit_score: 82,
+  why_match: '',
+  strengths: [
+    'Normalized GPA 3.60 meets the published minimum 3.00.',
+    'TOEFL 105 meets the published minimum 104.',
+    'The program location US matches a stated preference.',
+  ],
+  gaps: [],
+  uncertainties: [],
+  next_action: 'Review the official curriculum and application requirements.',
+  official_website: null,
+};
 
 export default function Home() {
   return (
-    <div className='flex flex-col font-sans'>
+    <main className='mx-auto w-full max-w-4xl px-6 pb-24'>
+      <section className='max-w-2xl py-16 sm:py-24'>
+        <h1 className='text-4xl leading-[1.1] tracking-tight sm:text-6xl'>
+          Graduate programs that fit your record, with the evidence.
+        </h1>
+        <p className='mt-6 text-lg leading-relaxed text-muted'>
+          Upload your résumé and receive up to eight ranked programs. Each one
+          shows which published requirements you meet, where you fall short, and
+          what is still unknown.
+        </p>
+        <Link href='/resume' className='btn mt-8'>
+          Upload your résumé
+        </Link>
+      </section>
 
-      {/* Section 1 — Hero */}
-      <section className='min-h-screen flex items-center justify-center px-6'>
-        <div className='max-w-2xl flex flex-col gap-6 text-center'>
-          <h1 className='text-5xl sm:text-6xl font-bold tracking-tight text-[#006994] dark:text-[#B9D9EB]'>
-            Graduate Compass
-          </h1>
-          <p className='text-xl sm:text-2xl font-medium text-zinc-700 dark:text-zinc-300'>
-            Your AI advisor for graduate school applications.
-          </p>
-          <p className='text-base text-zinc-600 dark:text-zinc-400 leading-relaxed'>
-            Upload your resume. Our AI extracts your academic profile — GPA, research, publications, and experience.
-            Then get matched to programs that actually fit who you are, not just where you went to school.
-          </p>
-          <div className='flex flex-row gap-4 justify-center mt-2'>
-            <Link
-              href='/resume'
-              className='px-6 py-3 rounded-full bg-[#006994] dark:bg-[#B9D9EB] text-white dark:text-[#082f49] font-semibold text-sm transition-opacity hover:opacity-90'
+      <section aria-labelledby='how'>
+        <h2 id='how' className='border-b-2 border-ink pb-3 text-2xl'>
+          How it works
+        </h2>
+        <ol>
+          {STAGES.map(({ name, detail }) => (
+            <li
+              key={name}
+              className='grid gap-1 border-b border-rule py-5 sm:grid-cols-[10rem_minmax(0,1fr)]'
             >
-              Get Started
-            </Link>
-            <div className='relative group'>
-              <button
-                disabled
-                className='px-6 py-3 rounded-full border border-[#006994] dark:border-[#B9D9EB] text-[#006994] dark:text-[#B9D9EB] font-semibold text-sm cursor-not-allowed opacity-50'
-              >
-                Explore Programs
-              </button>
-              <span className='absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-gray-800 dark:bg-gray-200 px-2 py-1 text-xs text-white dark:text-gray-800 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none'>
-                Coming soon
-              </span>
-            </div>
-          </div>
-        </div>
+              <h3 className='text-xl'>{name}</h3>
+              <p className='leading-relaxed text-muted'>{detail}</p>
+            </li>
+          ))}
+        </ol>
       </section>
 
-      {/* Section 2 — Why us */}
-      <section className='min-h-screen flex items-center justify-center px-6 bg-white/40 dark:bg-[#006994]/20'>
-        <div className='max-w-2xl flex flex-col gap-10 text-center sm:text-left'>
-          <h2 className='text-3xl sm:text-4xl font-bold tracking-tight text-[#006994] dark:text-[#B9D9EB]'>
-            Skip the $5,000 agency.<br />Keep the edge.
-          </h2>
-          <ul className='flex flex-col gap-6'>
-            {[
-              {
-                label: 'Fraction of the cost',
-                desc: "Traditional agencies charge $3,000–$10,000 per cycle. We don’t.",
-              },
-              {
-                label: 'Built on your actual profile',
-                desc: 'AI reads your resume and real experience — not a generic checklist.',
-              },
-              {
-                label: 'Always on',
-                desc: 'Instant feedback, no appointments, no waiting weeks for a counselor.',
-              },
-              {
-                label: 'Your data, your control',
-                desc: 'Nothing sold or shared with third parties. Ever.',
-              },
-            ].map(({ label, desc }) => (
-              <li key={label} className='flex flex-col sm:flex-row gap-1 sm:gap-3'>
-                <span className='font-semibold text-[#006994] dark:text-[#B9D9EB] min-w-max'>
-                  {label} —
-                </span>
-                <span className='text-zinc-600 dark:text-zinc-400'>{desc}</span>
-              </li>
-            ))}
-          </ul>
-          <Link
-            href='/resume'
-            className='self-center sm:self-start px-6 py-3 rounded-full bg-[#006994] dark:bg-[#B9D9EB] text-white dark:text-[#082f49] font-semibold text-sm transition-opacity hover:opacity-90'
-          >
-            Get Started Free
-          </Link>
-        </div>
+      <section aria-labelledby='example' className='mt-20'>
+        <h2 id='example' className='border-b-2 border-ink pb-3 text-2xl'>
+          An example entry
+        </h2>
+        <MatchEntry result={EXAMPLE} />
+        <p className='mt-3 text-sm text-muted'>
+          From a run with a fictional applicant. A fit score is not an
+          admission probability.
+        </p>
       </section>
 
-    </div>
+      <section aria-labelledby='data' className='mt-20 max-w-2xl'>
+        <h2 id='data' className='text-2xl'>
+          Coverage and your data
+        </h2>
+        <p className='mt-3 leading-relaxed text-muted'>
+          The catalogue is small for now: 24 programs. Your résumé and profile
+          are stored in our database, and their text is processed by two outside
+          AI services, DeepSeek and Alibaba Cloud. Remove anything you would
+          rather not share before uploading.
+        </p>
+      </section>
+    </main>
   );
 }

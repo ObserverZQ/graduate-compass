@@ -71,6 +71,7 @@ export interface MatchStreamEvent {
   message?: string;
   stage?: string;
   code?: string;
+  count?: number;
   processed?: number;
   total?: number;
   result?: ProgramMatchResult;

@@ -2,14 +2,22 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import MatchEntry from '@/components/match-entry';
 import { streamMatches } from '@/lib/api';
 import type { ProgramMatchResult } from '@/lib/types';
 
 interface MatchResultsProps {
   sessionId: string;
+  onEditProfile: () => void;
 }
 
-export default function MatchResults({ sessionId }: MatchResultsProps) {
+interface StageLine {
+  stage: string;
+  message: string;
+  done: boolean;
+}
+
+export default function MatchResults({ sessionId, onEditProfile }: MatchResultsProps) {
   const [attempt, setAttempt] = useState(0);
 
   // A new keyed run gets fresh state; the prior stream is aborted on unmount.
@@ -17,13 +25,22 @@ export default function MatchResults({ sessionId }: MatchResultsProps) {
     <MatchResultsRun
       key={`${sessionId}:${attempt}`}
       sessionId={sessionId}
+      onEditProfile={onEditProfile}
       onRetry={() => setAttempt((current) => current + 1)}
     />
   );
 }
 
-function MatchResultsRun({ sessionId, onRetry }: MatchResultsProps & { onRetry: () => void }) {
+function MatchResultsRun({
+  sessionId,
+  onEditProfile,
+  onRetry,
+}: MatchResultsProps & { onRetry: () => void }) {
   const [message, setMessage] = useState('Starting your program review…');
+  const [stages, setStages] = useState<StageLine[]>([]);
+  // The planner's own sentence about what it searched for.
+  const [method, setMethod] = useState<string>();
+  const [compared, setCompared] = useState<number>();
   const [progress, setProgress] = useState<string>();
   const [warning, setWarning] = useState<string>();
   const [results, setResults] = useState<ProgramMatchResult[]>([]);
@@ -37,21 +54,28 @@ function MatchResultsRun({ sessionId, onRetry }: MatchResultsProps & { onRetry: 
       try {
         for await (const event of streamMatches(sessionId, controller.signal)) {
           if (event.message) setMessage(event.message);
-          if (event.type === 'stage_started') setProgress(undefined);
+          if (event.type === 'stage_started' && event.stage) {
+            const line = { stage: event.stage, message: event.message ?? '', done: false };
+            setProgress(undefined);
+            setStages((current) => [...current, line]);
+          }
+          if (event.type === 'stage_completed') {
+            const { stage, message: finished, count } = event;
+            setStages((current) =>
+              current.map((line) =>
+                line.stage === stage
+                  ? { ...line, message: finished ?? line.message, done: true }
+                  : line,
+              ),
+            );
+            if (stage === 'planning') setMethod(finished);
+            if (stage === 'discovery') setCompared(count);
+          }
           if (event.type === 'stage_progress' && event.total !== undefined) {
             setProgress(`${event.processed} of ${event.total} programs reviewed`);
           }
           if (event.type === 'warning' && event.message) {
             setWarning(event.message);
-          }
-          if (event.type === 'candidate_explained' && event.result) {
-            const incoming = event.result;
-            setResults((current) => {
-              const withoutDuplicate = current.filter(
-                (item) => item.program_id !== incoming.program_id,
-              );
-              return [...withoutDuplicate, incoming].sort((a, b) => a.rank - b.rank);
-            });
           }
           if (event.type === 'complete') {
             setResults(event.results ?? []);
@@ -77,77 +101,83 @@ function MatchResultsRun({ sessionId, onRetry }: MatchResultsProps & { onRetry: 
   }, [sessionId]);
 
   return (
-    <section className='flex flex-col gap-6' aria-live='polite'>
-      <div className='rounded-xl border border-zinc-200 dark:border-zinc-700 p-6'>
-        <h2 className='text-xl font-semibold text-zinc-900 dark:text-zinc-100'>
-          {status === 'complete' ? 'Your program matches' : 'Finding your matches'}
-        </h2>
-        <p className='mt-2 text-sm text-zinc-600 dark:text-zinc-300' role='status'>
-          {message}
-        </p>
-        {status === 'running' && (
-          <p className='mt-2 text-xs text-zinc-500'>
-            {progress ?? 'Working through the available program information…'}
+    <div>
+      {status === 'running' && (
+        <div className='border-t-2 border-ink'>
+          <p className='sr-only' role='status'>
+            {message}
           </p>
-        )}
-        {warning && <p className='mt-2 text-sm text-amber-700 dark:text-amber-300'>{warning}</p>}
-        {status === 'error' && canRetry && (
-          <button
-            type='button'
-            onClick={onRetry}
-            className='mt-4 text-sm underline underline-offset-2'
-          >
-            Try matching again
-          </button>
-        )}
-      </div>
+          <ol>
+            {stages.map((line) => (
+              <li
+                key={line.stage}
+                className='grid grid-cols-[4.5rem_minmax(0,1fr)] gap-3 border-b border-rule py-3 text-sm'
+              >
+                <span className={line.done ? 'text-met' : 'text-muted'}>
+                  {line.done ? 'Done' : 'Working'}
+                </span>
+                <span className={line.done ? 'text-muted' : undefined}>
+                  {line.message}
+                  {!line.done && progress && (
+                    <span className='mt-1 block text-muted'>{progress}</span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
 
-      {results.map((result) => (
-        <article
-          key={result.program_id}
-          className='rounded-xl border border-zinc-200 dark:border-zinc-700 p-6'
-        >
-          <div className='flex items-start justify-between gap-4'>
-            <div>
-              <p className='text-xs text-zinc-500'>Match #{result.rank}</p>
-              <h3 className='text-lg font-semibold text-zinc-900 dark:text-zinc-100'>
-                {result.name}
-              </h3>
-              <p className='text-sm text-zinc-500'>{result.university} · {result.country}</p>
-            </div>
-            <p className='shrink-0 text-sm font-medium'>{result.fit_score}/100 fit</p>
+      {status === 'error' && (
+        <div className='border-l-2 border-gap pl-5'>
+          <p role='alert' className='font-serif text-xl leading-relaxed'>
+            {message}
+          </p>
+          <div className='mt-5 flex flex-wrap items-center gap-x-6 gap-y-3'>
+            {canRetry && (
+              <button type='button' onClick={onRetry} className='btn'>
+                Try again
+              </button>
+            )}
+            <button type='button' onClick={onEditProfile} className={canRetry ? 'link' : 'btn'}>
+              Edit your profile
+            </button>
           </div>
-          <p className='mt-4 text-sm'>{result.why_match}</p>
-          {result.strengths.length > 0 && <EvidenceList title='Strengths' items={result.strengths} />}
-          {result.gaps.length > 0 && <EvidenceList title='Gaps' items={result.gaps} />}
-          {result.uncertainties.length > 0 && <EvidenceList title='Uncertain information' items={result.uncertainties} />}
-          <p className='mt-4 text-sm'><span className='font-medium'>Next step:</span> {result.next_action}</p>
-          {result.official_website && (
-            <a
-              href={result.official_website}
-              target='_blank'
-              rel='noopener noreferrer'
-              className='mt-3 inline-block text-sm underline underline-offset-2'
-            >
-              Official program page
-            </a>
+        </div>
+      )}
+
+      {status === 'complete' && method && (
+        <section aria-labelledby='method' className='mb-10 max-w-2xl'>
+          <h2 id='method' className='text-xl'>
+            Method
+          </h2>
+          <p className='mt-2 font-serif text-lg italic leading-relaxed'>{method}</p>
+          <p className='mt-2 text-sm text-muted'>
+            {compared !== undefined && `${compared} programs considered. `}
+            <button type='button' onClick={onEditProfile} className='link'>
+              Edit your profile and rerun
+            </button>
+          </p>
+        </section>
+      )}
+
+      {warning && <p className='mb-6 text-sm text-unknown'>{warning}</p>}
+
+      {status === 'complete' && (
+        <>
+          <p className='sr-only' role='status'>
+            {message}
+          </p>
+          <div className='border-t-2 border-ink'>
+            {results.map((result) => (
+              <MatchEntry key={result.program_id} result={result} />
+            ))}
+          </div>
+          {disclaimer && (
+            <p className='mt-4 max-w-2xl text-sm leading-relaxed text-muted'>{disclaimer}</p>
           )}
-        </article>
-      ))}
-      {disclaimer && <p className='text-xs text-zinc-500'>{disclaimer}</p>}
-    </section>
-  );
-}
-
-function EvidenceList({ title, items }: { title: string; items: string[] }) {
-  /** Keep detailed evidence scannable inside each recommendation card. */
-
-  return (
-    <div className='mt-4'>
-      <h4 className='text-sm font-medium'>{title}</h4>
-      <ul className='mt-1 list-disc pl-5 text-sm text-zinc-600 dark:text-zinc-300'>
-        {items.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}
-      </ul>
+        </>
+      )}
     </div>
   );
 }

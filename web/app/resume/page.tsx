@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import FileUpload from '@/components/file-upload';
 import PreferencesChat from '@/components/preferences-chat';
 import ProfileReview from '@/components/profile-review';
@@ -9,136 +9,121 @@ import { ApiError, submitProfile } from '@/lib/api';
 import type { ExtractedProfile, Preferences, SubmitProfilePayload } from '@/lib/types';
 
 type FlowState =
-  | { phase: 'idle' }
+  | { phase: 'upload' }
+  | { phase: 'preferences'; sessionId: string; profile: ExtractedProfile }
   | {
-      phase: 'preferences';
-      sessionId: string;
-      profile: ExtractedProfile;
-    }
-  | {
-      phase: 'review';
+      // Results keep the profile so the applicant can go back and edit it.
+      phase: 'review' | 'matches';
       sessionId: string;
       profile: ExtractedProfile;
       preferences: Preferences;
-    }
-  | { phase: 'submitted'; sessionId: string };
+    };
 
-function errorMessage(err: unknown): string {
-  return err instanceof ApiError
-    ? `Request failed (${err.status}): ${err.message}`
-    : 'Something went wrong. Please try again.';
-}
+const PHASES = [
+  {
+    id: 'upload',
+    step: 'Upload',
+    title: 'Upload your résumé',
+    intro: 'We turn it into a profile that you can check before anything is matched.',
+  },
+  {
+    id: 'preferences',
+    step: 'Preferences',
+    title: 'What matters to you',
+    intro: 'Four optional questions. Your answers affect ranking but never remove a program.',
+  },
+  {
+    id: 'review',
+    step: 'Review',
+    title: 'Check your profile',
+    intro: 'Correct anything we misread. Matching uses only what is on this page.',
+  },
+  { id: 'matches', step: 'Matches', title: 'Program matches', intro: undefined },
+] as const;
 
 export default function ResumePage() {
-  const [flow, setFlow] = useState<FlowState>({ phase: 'idle' });
+  const [flow, setFlow] = useState<FlowState>({ phase: 'upload' });
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | undefined>();
+  const current = PHASES.findIndex(({ id }) => id === flow.phase);
+  const { title, intro } = PHASES[current];
 
-  function handlePreferencesComplete(prefs: Preferences) {
-    if (flow.phase !== 'preferences') return;
-    setFlow({
-      phase: 'review',
-      sessionId: flow.sessionId,
-      profile: flow.profile,
-      preferences: prefs,
-    });
-  }
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [flow.phase]);
 
   async function handleSubmit(payload: SubmitProfilePayload) {
     setSubmitting(true);
     setSubmitError(undefined);
     try {
       await submitProfile(payload);
-      setFlow({ phase: 'submitted', sessionId: payload.session_id });
+      const { session_id: sessionId, preferences, ...profile } = payload;
+      setFlow({ phase: 'matches', sessionId, profile, preferences });
     } catch (err) {
-      setSubmitError(errorMessage(err));
+      setSubmitError(
+        err instanceof ApiError
+          ? `Your profile was not saved (${err.status}): ${err.message}`
+          : 'Your profile was not saved. Check your connection and try again.',
+      );
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <main className='flex-1 max-w-2xl mx-auto w-full px-6 py-16 flex flex-col gap-16'>
-      <section>
-        <h1 className='text-2xl font-semibold mb-2 text-zinc-900 dark:text-zinc-100'>
-          Upload your resume
-        </h1>
-        <p className='text-sm text-zinc-500 dark:text-zinc-400 mb-8'>
-          We&apos;ll read your profile to help match graduate programs.
-        </p>
-
-        {flow.phase === 'idle' && (
-          <FileUpload
-            onSuccess={(sessionId, profile) =>
-              setFlow({ phase: 'preferences', sessionId, profile })
+    <main className='mx-auto w-full max-w-4xl px-6 pb-24 pt-8'>
+      <ol aria-label='Progress' className='flex flex-wrap gap-x-6 gap-y-2 text-sm'>
+        {PHASES.map(({ id, step }, i) => (
+          <li
+            key={id}
+            aria-current={i === current ? 'step' : undefined}
+            className={
+              i === current
+                ? 'border-b-2 border-accent pb-1 font-medium text-accent'
+                : `pb-1 ${i < current ? 'text-ink' : 'text-muted'}`
             }
-          />
-        )}
+          >
+            {step}
+            {i < current && <span className='sr-only'> (done)</span>}
+          </li>
+        ))}
+      </ol>
 
-        {flow.phase !== 'idle' && (
-          <div className='rounded-xl border border-zinc-200 dark:border-zinc-700 p-8 text-center animate-fade-in'>
-            <div className='flex justify-center mb-3'>
-              <svg
-                xmlns='http://www.w3.org/2000/svg'
-                width='24'
-                height='24'
-                viewBox='0 0 24 24'
-                fill='none'
-                stroke='currentColor'
-                strokeWidth='2'
-                strokeLinecap='round'
-                strokeLinejoin='round'
-                className='text-green-500'
-                aria-hidden='true'
-              >
-                <path d='M22 11.08V12a10 10 0 1 1-5.93-9.14' />
-                <path d='m9 11 3 3L22 4' />
-              </svg>
-            </div>
-            <p className='text-sm font-medium text-zinc-800 dark:text-zinc-200'>
-              Resume uploaded
-            </p>
-          </div>
-        )}
-      </section>
+      <header className='mb-10 mt-12 max-w-2xl'>
+        <h1 className='text-4xl leading-tight tracking-tight sm:text-5xl'>{title}</h1>
+        {intro && <p className='mt-3 text-lg leading-relaxed text-muted'>{intro}</p>}
+      </header>
+
+      {flow.phase === 'upload' && (
+        <FileUpload
+          onSuccess={(sessionId, profile) =>
+            setFlow({ phase: 'preferences', sessionId, profile })
+          }
+        />
+      )}
 
       {flow.phase === 'preferences' && (
-        <section className='animate-fade-in'>
-          <h2 className='text-xl font-semibold mb-2 text-zinc-900 dark:text-zinc-100'>
-            Tell us your preferences
-          </h2>
-          <p className='text-sm text-zinc-500 dark:text-zinc-400 mb-6'>
-            All questions are optional — skip anything that doesn&apos;t apply.
-          </p>
-          <PreferencesChat
-            onComplete={handlePreferencesComplete}
-          />
-        </section>
+        <PreferencesChat
+          onComplete={(preferences) => setFlow({ ...flow, phase: 'review', preferences })}
+        />
       )}
 
       {flow.phase === 'review' && (
-        <section className='animate-fade-in'>
-          <>
-              <h2 className='text-xl font-semibold mb-2 text-zinc-900 dark:text-zinc-100'>
-                Review your profile
-              </h2>
-              <p className='text-sm text-zinc-500 dark:text-zinc-400 mb-6'>
-                Double-check what we found and your preferences before submitting.
-              </p>
-              <ProfileReview
-                sessionId={flow.sessionId}
-                initialProfile={flow.profile}
-                initialPreferences={flow.preferences}
-                onSubmit={handleSubmit}
-                submitting={submitting}
-                submitError={submitError}
-              />
-          </>
-        </section>
+        <ProfileReview
+          sessionId={flow.sessionId}
+          initialProfile={flow.profile}
+          initialPreferences={flow.preferences}
+          onSubmit={handleSubmit}
+          submitting={submitting}
+          submitError={submitError}
+        />
       )}
 
-      {flow.phase === 'submitted' && (
-        <MatchResults sessionId={flow.sessionId} />
+      {flow.phase === 'matches' && (
+        <MatchResults
+          sessionId={flow.sessionId}
+          onEditProfile={() => setFlow({ ...flow, phase: 'review' })}
+        />
       )}
     </main>
   );

@@ -1,17 +1,20 @@
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
-import { LanguageProvider } from '@/context/language-context';
+import { IBM_Plex_Mono, Inter, Newsreader } from 'next/font/google';
 import Topbar from '@/components/topbar';
 import './globals.css';
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
+const inter = Inter({ variable: '--font-inter', subsets: ['latin'] });
+
+const newsreader = Newsreader({
+  variable: '--font-newsreader',
   subsets: ['latin'],
+  style: ['normal', 'italic'],
 });
 
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
+const plexMono = IBM_Plex_Mono({
+  variable: '--font-plex-mono',
   subsets: ['latin'],
+  weight: '400',
 });
 
 export const metadata: Metadata = {
@@ -27,7 +30,7 @@ export default function RootLayout({
   return (
     <html
       lang='en'
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased scroll-smooth`}
+      className={`${inter.variable} ${newsreader.variable} ${plexMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
@@ -40,10 +43,8 @@ export default function RootLayout({
       </head>
 
       <body className='min-h-full flex flex-col'>
-        <LanguageProvider>
-          <Topbar />
-          {children}
-        </LanguageProvider>
+        <Topbar />
+        {children}
       </body>
     </html>
   );
